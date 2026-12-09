@@ -1,0 +1,362 @@
+# team3
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>인지훈련 문제</title>
+    <style>
+        body {
+            background-color: #f2f6fa;
+            text-align: center;
+            font-family: Arial, sans-serif;
+            max-width: 640px;
+            margin: 30px auto;
+            padding: 0 16px;
+            font-size: 20px;
+        }
+        h2 { color: #315b83; font-size: 30px; }
+        h3 {
+            background-color: #dceaf7;
+            padding: 15px;
+            border-radius: 10px;
+        }
+        table {
+            margin: auto;
+            border-collapse: collapse;
+            background-color: white;
+            width: 100%;
+        }
+        td {
+            border: 1px solid #888;
+            width: 25%;
+            height: 65px;
+            font-size: 25px;
+            text-align: center;
+        }
+        input[type="number"] { width: 80px; font-size: 22px; }
+        input[type="checkbox"] { width: 20px; height: 20px; }
+        button {
+            background-color: #497eaf;
+            color: white;
+            font-size: 18px;
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover { background-color: #315b83; }
+        button:disabled { opacity: 0.6; cursor: default; }
+        #deerBoard td, label { cursor: pointer; }
+        td.selected { background-color: #cfe3ff; }
+        td.answer { background-color: #bfe8c0; }
+        td.wrong { background-color: #ffc9c9; }
+    </style>
+</head>
+<body>
+    <h2>인지훈련 문제</h2>
+
+    <section id="page1">
+        <h3>문제 1. 계산하기</h3>
+        <p>빈칸에 알맞은 숫자를 적으세요.</p>
+        <div id="problems"></div>
+        <button onclick="check()">채점</button>
+        <button onclick="goNext()">다음 문제</button>
+        <p id="result1"></p>
+    </section>
+
+    <section id="page2" hidden>
+        <h3>문제 2. 자음, 모음 찾기</h3>
+        <p>'<b id="word"></b>'라는 글자에 포함되는 자음, 모음을 찾으세요.</p>
+        <p>예시 : 집 → ㅈ, ㅣ, ㅂ</p>
+        <p>전체 20개 중 정답은 10개입니다.</p>
+        <table id="board"></table>
+        <br>
+        <button id="check">채점</button>
+        <button id="restart">새로운 문제</button>
+        <button onclick="nextLetters()">다음 문제</button>
+        <p id="result2"></p>
+    </section>
+
+    <section id="page3" hidden>
+        <h3>문제 3. 특정 글자 찾기</h3>
+        <p id="question"></p>
+        <table id="deerBoard"></table>
+        <br>
+        <button id="gradeButton" onclick="grade()">채점</button>
+        <p id="result3"></p>
+        <div id="finalResult"></div>
+        <button id="again" onclick="location.reload()" hidden>처음부터 다시 풀기</button>
+    </section>
+
+    <script>
+        // 공통 점수 및 화면 전환
+        let mathScore = 0;
+        let letterScore = 0;
+        let deerScore = 0;
+
+        function showPage(n) {
+            for (let i = 1; i <= 3; i++) {
+                document.getElementById('page' + i).hidden = (i !== n);
+            }
+        }
+
+        // 문제 1. 계산하기
+        let mathAnswers = [];
+        let checked = false;
+
+        function random(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function newProblems() {
+            let html = '';
+            mathAnswers = [];
+            checked = false;
+            mathScore = 0;
+
+            for (let i = 0; i < 5; i++) {
+                let a = random(10, 49);
+                let b = random(10, 49);
+
+                if (i < 3) {
+                    mathAnswers.push(a + b);
+                    html += `<p>${a} + ${b} = <input id="in${i}" type="number"></p>`;
+                } else {
+                    if (a < b) {
+                        let t = a;
+                        a = b;
+                        b = t;
+                    }
+                    mathAnswers.push(a - b);
+                    html += `<p>${a} − ${b} = <input id="in${i}" type="number"></p>`;
+                }
+            }
+            document.getElementById('problems').innerHTML = html;
+            document.getElementById('result1').textContent = '';
+        }
+
+        function check() {
+            mathScore = 0;
+            for (let i = 0; i < mathAnswers.length; i++) {
+                let value = document.getElementById('in' + i).value;
+                if (value !== '' && Number(value) === mathAnswers[i]) {
+                    mathScore++;
+                }
+            }
+            document.getElementById('result1').textContent = mathScore + ' / 5 맞았어요';
+            checked = true;
+        }
+
+        function goNext() {
+            if (checked) {
+                showPage(2);
+                makeQuestion();
+            } else {
+                document.getElementById('result1').textContent = '채점 버튼을 먼저 눌러 주세요.';
+            }
+        }
+
+        // 문제 2. 자음, 모음 찾기
+        const words = ['노래', '사과', '나무', '하늘', '바다', '학교', '우유'];
+        const answers = [
+            ['ㄴ', 'ㅗ', 'ㄹ', 'ㅐ'],
+            ['ㅅ', 'ㅏ', 'ㄱ', 'ㅘ'],
+            ['ㄴ', 'ㅏ', 'ㅁ', 'ㅜ'],
+            ['ㅎ', 'ㅏ', 'ㄴ', 'ㅡ', 'ㄹ'],
+            ['ㅂ', 'ㅏ', 'ㄷ'],
+            ['ㅎ', 'ㅏ', 'ㄱ', 'ㅛ'],
+            ['ㅇ', 'ㅜ', 'ㅠ']
+        ];
+        const letters = [
+            'ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ',
+            'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ', 'ㅏ', 'ㅑ',
+            'ㅓ', 'ㅕ', 'ㅗ', 'ㅛ', 'ㅜ', 'ㅠ', 'ㅡ', 'ㅣ',
+            'ㅐ', 'ㅔ', 'ㅘ'
+        ];
+
+        const $word = document.querySelector('#word');
+        const $board = document.querySelector('#board');
+        const $check = document.querySelector('#check');
+        const $restart = document.querySelector('#restart');
+        let answer = [];
+        let before = -1;
+        let letterChecked = false;
+
+        function makeQuestion() {
+            let num = random(0, words.length - 1);
+            while (num == before) {
+                num = random(0, words.length - 1);
+            }
+            before = num;
+            $word.innerText = words[num];
+            answer = answers[num];
+            let arr = answer.slice();
+
+            while (arr.length < 10) {
+                let n = random(0, answer.length - 1);
+                arr.push(answer[n]);
+            }
+            while (arr.length < 20) {
+                let n = random(0, letters.length - 1);
+                if (!answer.includes(letters[n])) {
+                    arr.push(letters[n]);
+                }
+            }
+
+            let html = '';
+            for (let i = 0; i < 5; i++) {
+                html += '<tr>';
+                for (let j = 0; j < 4; j++) {
+                    let n = random(0, arr.length - 1);
+                    let letter = arr[n];
+                    arr.splice(n, 1);
+                    html += `<td><label>
+                        <input type="checkbox" value="${letter}">
+                        ${letter}
+                    </label></td>`;
+                }
+                html += '</tr>';
+            }
+            $board.innerHTML = html;
+            letterChecked = false;
+            letterScore = 0;
+            document.getElementById('result2').textContent = '';
+        }
+
+        $check.addEventListener('click', function() {
+            let inputs = document.querySelectorAll('#board input[type="checkbox"]');
+            letterScore = 0;
+            for (let i = 0; i < inputs.length; i++) {
+                if (inputs[i].checked == true) {
+                    if (answer.includes(inputs[i].value)) {
+                        letterScore++;
+                    }
+                }
+            }
+            letterChecked = true;
+            document.getElementById('result2').textContent = letterScore + ' / 10 맞았어요';
+            prompt('점수는?\n' + letterScore + '개 맞추셨어요!!');
+        });
+
+        $restart.addEventListener('click', function() {
+            makeQuestion();
+        });
+
+        function nextLetters() {
+            if (letterChecked) {
+                showPage(3);
+                makeProblem();
+            } else {
+                document.getElementById('result2').textContent = '채점 버튼을 먼저 눌러 주세요.';
+            }
+        }
+
+        // 문제 3. 사슴 찾기
+        const targetWord = '사슴';
+        const wrongWords = ['사슬', '사승', '사스', '사슨', '사숨', '사성', '사술', '사람'];
+        let isAnswer = [];
+        let isSelected = [];
+        let deerChecked = false;
+
+        function makeProblem() {
+            let count = random(2, 5);
+            deerChecked = false;
+            deerScore = 0;
+            isAnswer = [];
+            isSelected = [];
+
+            for (let i = 0; i < 12; i++) {
+                isAnswer[i] = false;
+                isSelected[i] = false;
+            }
+            let placed = 0;
+            while (placed < count) {
+                let r = random(0, 11);
+                if (isAnswer[r] === false) {
+                    isAnswer[r] = true;
+                    placed++;
+                }
+            }
+
+            let html = '';
+            for (let row = 0; row < 3; row++) {
+                html += '<tr>';
+                for (let col = 0; col < 4; col++) {
+                    let n = row * 4 + col;
+                    let text = '';
+                    if (isAnswer[n] === true) {
+                        text = targetWord;
+                    } else {
+                        text = wrongWords[random(0, wrongWords.length - 1)];
+                    }
+                    html += `<td id="cell${n}" onclick="clickCell(${n})">${text}</td>`;
+                }
+                html += '</tr>';
+            }
+            document.getElementById('deerBoard').innerHTML = html;
+            document.getElementById('question').textContent = "다음 중에서 '사슴'을 모두 찾으세요.";
+        }
+
+        function clickCell(n) {
+            if (deerChecked) return;
+            let cell = document.getElementById('cell' + n);
+            if (isSelected[n] === true) {
+                isSelected[n] = false;
+                cell.className = '';
+            } else {
+                isSelected[n] = true;
+                cell.className = 'selected';
+            }
+        }
+
+        function grade() {
+            if (deerChecked) return;
+            let selectedCount = 0;
+            let allCorrect = true;
+            for (let i = 0; i < 12; i++) {
+                if (isSelected[i] === true) selectedCount++;
+                if (isSelected[i] !== isAnswer[i]) allCorrect = false;
+            }
+            if (selectedCount === 0) {
+                alert('칸을 선택하세요.');
+                return;
+            }
+            let result = document.getElementById('result3');
+            if (allCorrect) {
+                deerScore = 1;
+                result.textContent = '정답입니다!';
+            } else {
+                deerScore = 0;
+                result.textContent = '오답입니다. 초록색 칸이 정답입니다.';
+            }
+            for (let i = 0; i < 12; i++) {
+                let cell = document.getElementById('cell' + i);
+                if (isAnswer[i]) {
+                    cell.className = 'answer';
+                } else if (isSelected[i]) {
+                    cell.className = 'wrong';
+                }
+            }
+            deerChecked = true;
+            document.getElementById('gradeButton').disabled = true;
+            showFinalResult();
+        }
+
+        function showFinalResult() {
+            let total = mathScore + letterScore + deerScore;
+            document.getElementById('finalResult').innerHTML =
+                '<h3>최종 채점 결과</h3>' +
+                '<p>계산하기 : ' + mathScore + ' / 5점</p>' +
+                '<p>자음, 모음 찾기 : ' + letterScore + ' / 10점</p>' +
+                '<p>사슴 찾기 : ' + deerScore + ' / 1점</p>' +
+                '<p><b>총점 : ' + total + ' / 16점</b></p>';
+            document.getElementById('again').hidden = false;
+        }
+
+        newProblems();
+    </script>
+</body>
+</html>
